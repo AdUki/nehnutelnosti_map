@@ -270,3 +270,9 @@ pre.log { font-size: 11px; background: var(--soft); padding: 8px; border-radius:
   .top-actions #btn-theme, .top-actions #btn-data { display: none; }
   .modal-panel { width: 100vw; height: 100vh; border-radius: 0; }
 }
+
+/* never let detail content force horizontal scrolling */
+.modal-body { overflow-x: hidden; }
+.detail > * { min-width: 0; }
+.d-desc, .d-title, .d-addr, .kv b, .advert, .cmp-table td { overflow-wrap: anywhere; }
+.d-actions .btn { white-space: nowrap; }
