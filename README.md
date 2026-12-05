@@ -19,7 +19,7 @@ npm run crawl:newest     # quick: newest listings in every county and category (
 npm run crawl            # full: everything again, records price changes, marks removed listings inactive
 ```
 
-Both can also be started from the ⟳ button in the app. `AUTO_REFRESH_HOURS=6 npm start` runs the quick refresh automatically.
+Both can also be started from the ⟳ button in the app. While the server runs it refreshes on its own: a quick crawl every 6 hours, and a full one when the last full crawl is more than 7 days old (`AUTO_REFRESH_HOURS`, `FULL_REFRESH_DAYS`; 0 turns either off).
 
 Crawl scope options: `--county bratislavsky-kraj,trnavsky-kraj`, `--category byty,domy`, `--transaction predaj`, `--no-geocode`, `--concurrency 4`.
 

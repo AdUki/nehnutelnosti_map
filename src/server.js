@@ -205,7 +205,7 @@ const routes = {
   },
 
   'POST /api/crawl'(p) {
-    if (crawlProc) return { started: false, reason: 'already running' };
+    if (crawlBusy()) return { started: false, reason: 'already running' };
     const mode = ['full', 'newest', 'details'].includes(p.get('mode')) ? p.get('mode') : 'newest';
     const args = [path.join(ROOT, 'scripts/crawl.js'), '--mode', mode];
     for (const k of ['county', 'category', 'transaction']) if (p.get(k)) args.push(`--${k}`, p.get(k));
@@ -230,9 +230,25 @@ function startCrawl(args) {
 setInterval(() => { try { computeDealScores(db); } catch {} }, 10 * 60 * 1000).unref();
 try { computeDealScores(db); } catch (e) { console.error(e); }
 
-// Optional automatic refresh: AUTO_REFRESH_HOURS=6 runs a "newest" crawl periodically.
-const autoH = Number(process.env.AUTO_REFRESH_HOURS || 0);
-if (autoH > 0) setInterval(() => { if (!crawlProc) startCrawl([path.join(ROOT, 'scripts/crawl.js'), '--mode', 'newest']); }, autoH * 3600e3);
+// Automatic refresh: a quick "newest" crawl every AUTO_REFRESH_HOURS (default 6, 0 = off)
+// and a full crawl when the last one is older than FULL_REFRESH_DAYS (default 7).
+function crawlBusy() {
+  if (crawlProc) return true;
+  const st = db.prepare("SELECT v FROM kv WHERE k = 'crawl_status'").get();
+  if (!st) return false;
+  const s = JSON.parse(st.v);
+  return !['done', 'failed', 'idle'].includes(s.phase) && Date.now() - Date.parse(s.at) < 10 * 60e3;
+}
+const autoH = Number(process.env.AUTO_REFRESH_HOURS ?? 6);
+const fullDays = Number(process.env.FULL_REFRESH_DAYS ?? 7);
+if (autoH > 0) {
+  setInterval(() => {
+    if (crawlBusy()) return;
+    const lastFull = db.prepare("SELECT MAX(ts) t FROM crawl_log WHERE kind = 'start' AND message LIKE '%\"mode\":\"full\"%'").get()?.t;
+    const mode = fullDays > 0 && (!lastFull || Date.now() - Date.parse(lastFull) > fullDays * 864e5) ? 'full' : 'newest';
+    startCrawl([path.join(ROOT, 'scripts/crawl.js'), '--mode', mode]);
+  }, autoH * 3600e3).unref();
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');

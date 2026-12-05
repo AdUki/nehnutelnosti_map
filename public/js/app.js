@@ -1,6 +1,6 @@
 import { $, $$, h, api, esc, fmtPrice, fmtNum, ago, debounce, favs, hidden, seen, compare, notes, toast, store, dealLabel, dealHex, roomsLabel, CAT_LABEL } from './util.js';
 import { state } from './state.js';
-import { renderFilters, updateFacets, syncInputs, activeFilterCount } from './filters.js';
+import { renderFilters, updateFacets, syncInputs, activeFilterCount, subLabel } from './filters.js';
 import { initMap, setPins, highlight, focusListing, invalidate, syncArea, setStatus, refreshPin, fitToPins } from './map.js';
 import { initDetail, openDetail, openCompare, openSaved, saveSearch, openData, closeModal } from './detail.js';
 
@@ -72,6 +72,7 @@ async function loadFacets() {
   try {
     const f = await api('/facets', q, { key: 'facets' });
     updateFacets(f);
+    renderChips();
   } catch { /* ignore */ }
 }
 
@@ -166,7 +167,7 @@ function renderPager({ total, page, limit }) {
 // ---------- chips ----------
 const CHIP_LABELS = {
   q: (v) => `„${v}“`, city: (v) => v, district: (v) => v.replace('okres ', 'okres '), county: (v) => v, cat: (v) => CAT_LABEL[v] || v,
-  sub: (v) => v, state: (v) => v, construction: (v) => v, energy: (v) => `trieda ${v}`, adv: (v) => (v === 'AGENT' ? 'RK' : 'súkromná osoba'),
+  sub: (v) => subLabel(v), state: (v) => v, construction: (v) => v, energy: (v) => `trieda ${v}`, adv: (v) => (v === 'AGENT' ? 'RK' : 'súkromná osoba'),
   rooms: (v) => `${v === '5' ? '5+' : v} izb.`, days: (v) => `posledných ${v} dní`,
 };
 const RANGE_LABELS = { price: ['Cena', '€'], area: ['Plocha', 'm²'], pm2: ['€/m²', ''], land: ['Pozemok', 'm²'], floor: ['Poschodie', ''], year: ['Rok', ''] };
@@ -285,6 +286,10 @@ async function pollMeta() {
 // ---------- reactions ----------
 const LISTING_ONLY = new Set(['page', 'sort']);
 function onChange(patch) {
+  if (patch.popstate) {
+    const sel = state.get('sel');
+    if (sel) openDetail(sel); else if (!$('#modal').hidden) closeModal();
+  }
   if (patch.popstate || patch.reset) {
     syncInputs(); applyTx(); applyView(); syncArea();
     $('#sort').value = state.get('sort');

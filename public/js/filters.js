@@ -176,6 +176,8 @@ export function syncInputs() {
   renderPresets();
 }
 
+export const subLabel = (v) => (facets.subLabels || {})[v] || v;
+
 export function activeFilterCount() {
   const q = state.query();
   let n = 0;
