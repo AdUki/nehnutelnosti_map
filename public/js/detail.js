@@ -242,6 +242,7 @@ function openDrawer(title, content) {
   $('#drawer-title').textContent = title;
   const b = $('#drawer-body');
   b.innerHTML = '';
+  b.className = 'drawer-body';
   b.append(...[content].flat());
   $('#drawer').hidden = false;
 }
@@ -278,31 +279,84 @@ export function saveSearch(summary) {
   toast('Hľadanie uložené');
 }
 
+const PHASE_NAMES = { lists: 'Sťahujem zoznamy ponúk', details: 'Sťahujem detaily (GPS, parametre)', newest: 'Kontrolujem najnovšie ponuky', 'geocode-city': 'Dohľadávam polohy (obce)', 'geocode-street': 'Dohľadávam polohy (ulice)', done: 'Hotovo', failed: 'Chyba', idle: 'Nečinný' };
+const MODE_NAMES = { full: 'úplná aktualizácia', newest: 'rýchla aktualizácia', details: 'sťahovanie detailov' };
+const KIND_NAMES = { start: 'Štart', end: 'Koniec', error: 'Chyba' };
+
+function logText(kind, message) {
+  // messages are "text" or "text {json}" or plain JSON; turn them into one readable line
+  const m = /^(.*?)\s*(\{.*\})?$/s.exec(message || '');
+  let text = m[1], obj = null;
+  try { obj = m[2] ? JSON.parse(m[2]) : null; } catch { text = message; }
+  if (kind === 'start' && obj) {
+    const sc = obj.scope || {};
+    const parts = [...(sc.counties || []), ...(sc.categories || []), ...(sc.transactions || [])];
+    return `Spustené: ${MODE_NAMES[obj.mode] || obj.mode}${parts.length ? ' – ' + parts.join(', ') : ''}`;
+  }
+  if (kind === 'end' && obj) {
+    const f = [['pages', 'strán'], ['cards', 'ponúk'], ['newListings', 'nových'], ['priceChanges', 'zmien cien'], ['details', 'detailov'], ['errors', 'chýb']];
+    return f.filter(([k]) => obj[k] != null).map(([k, l]) => `${fmtNum(obj[k])} ${l}`).join(' · ');
+  }
+  if (obj) text += ' · ' + Object.values(obj).filter((v) => typeof v !== 'object').join(' · ');
+  return text.replace(/^page:\s*/, 'stránka: ').replace('The operation was aborted due to timeout', 'vypršal čas');
+}
+
+function logTime(ts) {
+  const d = new Date(String(ts).slice(0, 24)); // error rows carry a uniqueness suffix after the Z
+  const t = d.toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString('sk-SK', { day: 'numeric', month: 'numeric' })} ${t}`;
+}
+
+let dataTimer = null;
 export async function openData() {
-  const m = await api('/meta');
-  const c = m.counts || {};
-  const cr = m.crawl || {};
-  // during the detail phase show overall coverage (several workers may run at once)
-  if (cr.phase === 'details' && c.active) { cr.done = c.detailed; cr.total = c.active; }
-  const pct = cr.total ? Math.round(((cr.done || 0) / cr.total) * 100) : 0;
-  const log = await api('/crawl/log').catch(() => []);
-  const phaseNames = { lists: 'Sťahujem zoznamy ponúk', details: 'Sťahujem detaily (GPS, parametre)', newest: 'Kontrolujem najnovšie ponuky', 'geocode-city': 'Dohľadávam polohy (obce)', 'geocode-street': 'Dohľadávam polohy (ulice)', done: 'Hotovo', failed: 'Chyba', idle: 'Nečinný' };
-  const running = m.crawlRunning || (cr.phase && !['done', 'failed', 'idle'].includes(cr.phase) && Date.now() - Date.parse(cr.at) < 5 * 60e3);
+  const el = {
+    kv: h('div', { class: 'kv' }),
+    status: h('div', {}),
+    actions: h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }),
+    log: h('div', { class: 'log' }),
+    updated: h('span', { class: 'muted' }),
+  };
   openDrawer('Dáta a aktualizácia', [
-    h('div', { class: 'kv' },
-      h('div', {}, h('span', {}, 'Aktívnych ponúk'), h('b', {}, fmtNum(c.active))),
-      h('div', {}, h('span', {}, 'S detailom'), h('b', {}, fmtNum(c.detailed))),
-      h('div', {}, h('span', {}, 'Na mape'), h('b', {}, fmtNum(c.mapped))),
-      h('div', {}, h('span', {}, 'Z toho približne'), h('b', {}, fmtNum(c.approx))),
-      h('div', {}, h('span', {}, 'Posledná aktualizácia'), h('b', {}, m.lastCrawl ? `${fmtDate(m.lastCrawl)} (${ago(m.lastCrawl)})` : '—'))),
-    h('div', {}, h('b', {}, running ? phaseNames[cr.phase] || cr.phase : 'Žiadna aktualizácia práve nebeží'),
-      running && cr.total ? h('div', {}, h('div', { class: 'progress' }, h('div', { style: { width: pct + '%' } })), h('div', { class: 'muted' }, `${fmtNum(cr.done)} / ${fmtNum(cr.total)} (${pct} %)`)) : null),
-    h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-      h('button', { class: 'btn primary', disabled: running, onclick: () => startCrawl('newest') }, 'Rýchla aktualizácia (nové ponuky)'),
-      h('button', { class: 'btn', disabled: running, onclick: () => startCrawl('full') }, 'Úplná aktualizácia')),
+    el.kv, el.status, el.actions,
     h('div', { class: 'muted', style: { fontSize: '12px' } }, 'Rýchla aktualizácia stiahne najnovšie ponuky z každého kraja a kategórie (pár minút). Úplná prejde všetky ponuky, zaznamená zmeny cien a odstráni stiahnuté inzeráty (približne 2–4 hodiny).'),
-    h('div', {}, h('b', {}, 'Záznam'), h('pre', { class: 'log' }, log.map((l) => `${l.ts.slice(0, 19).replace('T', ' ')} ${l.kind} ${l.message}`).join('\n'))),
+    h('div', { class: 'log-head' }, h('b', {}, 'Záznam'), el.updated),
+    el.log,
   ]);
+  $('#drawer-body').classList.add('data-drawer');
+  let lastLog = '';
+  const refresh = async () => {
+    const [m, log] = await Promise.all([api('/meta'), api('/crawl/log').catch(() => [])]);
+    const c = m.counts || {};
+    const cr = { ...(m.crawl || {}) };
+    // during the detail phase show overall coverage (several workers may run at once)
+    if (cr.phase === 'details' && c.active) { cr.done = c.detailed; cr.total = c.active; }
+    const pct = cr.total ? Math.round(((cr.done || 0) / cr.total) * 100) : 0;
+    const running = m.crawlRunning || (cr.phase && !['done', 'failed', 'idle'].includes(cr.phase) && Date.now() - Date.parse(cr.at) < 5 * 60e3);
+    const kv = (label, value) => h('div', {}, h('span', {}, label), h('b', {}, value));
+    el.kv.replaceChildren(
+      kv('Aktívnych ponúk', fmtNum(c.active)), kv('S detailom', fmtNum(c.detailed)),
+      kv('Na mape', fmtNum(c.mapped)), kv('Z toho približne', fmtNum(c.approx)),
+      kv('Posledná aktualizácia', m.lastCrawl ? `${fmtDate(m.lastCrawl)} (${ago(m.lastCrawl)})` : '—'));
+    el.status.replaceChildren(h('b', {}, running ? PHASE_NAMES[cr.phase] || cr.phase || 'Aktualizácia beží' : 'Žiadna aktualizácia práve nebeží'),
+      running && cr.total ? h('div', {}, h('div', { class: 'progress' }, h('div', { style: { width: pct + '%' } })), h('div', { class: 'muted' }, `${fmtNum(cr.done)} / ${fmtNum(cr.total)} (${pct} %)`)) : null);
+    el.actions.replaceChildren(
+      h('button', { class: 'btn primary', disabled: running, onclick: () => startCrawl('newest') }, 'Rýchla aktualizácia (nové ponuky)'),
+      h('button', { class: 'btn', disabled: running, onclick: () => startCrawl('full') }, 'Úplná aktualizácia'));
+    const key = log.map((l) => l.ts + l.kind).join();
+    if (key !== lastLog) {
+      lastLog = key;
+      el.log.replaceChildren(...(log.length ? log.map((l) => h('div', { class: 'log-row k-' + l.kind },
+        h('time', {}, logTime(l.ts)), h('span', { class: 'log-kind' }, KIND_NAMES[l.kind] || l.kind), h('span', { class: 'log-msg', title: l.message }, logText(l.kind, l.message))))
+        : [h('div', { class: 'muted' }, 'Zatiaľ žiadne záznamy')]));
+    }
+    el.updated.textContent = `aktualizované ${new Date().toLocaleTimeString('sk-SK')}`;
+  };
+  await refresh();
+  clearInterval(dataTimer);
+  dataTimer = setInterval(() => {
+    if ($('#drawer').hidden || !el.kv.isConnected) { clearInterval(dataTimer); return; }
+    if (!document.hidden) refresh().catch(() => {});
+  }, 3000);
 }
 
 async function startCrawl(mode) {
