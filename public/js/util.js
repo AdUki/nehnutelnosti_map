@@ -25,7 +25,7 @@ export function fmtPrice(n, tx) {
   return nf.format(n) + ' €' + (tx === 'prenajom' ? '/mes.' : '');
 }
 export function shortPrice(n, tx) {
-  if (n == null || n <= 1) return '?';
+  if (n == null || n <= 1) return 'dohoda';
   if (tx === 'prenajom' || n < 10000) return nf.format(n) + ' €';
   if (n < 1e6) return Math.round(n / 1000) + ' k€';
   return (n / 1e6).toFixed(n < 1e7 ? 2 : 1).replace('.', ',') + ' M€';

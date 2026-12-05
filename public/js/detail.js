@@ -282,6 +282,8 @@ export async function openData() {
   const m = await api('/meta');
   const c = m.counts || {};
   const cr = m.crawl || {};
+  // during the detail phase show overall coverage (several workers may run at once)
+  if (cr.phase === 'details' && c.active) { cr.done = c.detailed; cr.total = c.active; }
   const pct = cr.total ? Math.round(((cr.done || 0) / cr.total) * 100) : 0;
   const log = await api('/crawl/log').catch(() => []);
   const phaseNames = { lists: 'Sťahujem zoznamy ponúk', details: 'Sťahujem detaily (GPS, parametre)', newest: 'Kontrolujem najnovšie ponuky', 'geocode-city': 'Dohľadávam polohy (obce)', 'geocode-street': 'Dohľadávam polohy (ulice)', done: 'Hotovo', failed: 'Chyba', idle: 'Nečinný' };
