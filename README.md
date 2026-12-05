@@ -7,7 +7,7 @@ A local real-estate portal over the public listings of [nehnutelnosti.sk](https:
 ```sh
 npm install
 npm run crawl            # first full download (all of Slovakia, ~60k listings, takes a few hours)
-npm start                # http://127.0.0.1:8787
+npm start                # http://127.0.0.1:8787  (HOST=0.0.0.0 npm start to serve your whole network)
 ```
 
 The portal works while the crawl is still running: listings appear as they are downloaded, and anything you open is fetched live.
