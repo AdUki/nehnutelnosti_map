@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DomMapa – nehnuteľnosti na mape</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/vendor/markercluster/MarkerCluster.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="DomMapa">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 2C7.6 2 4 5.5 4 9.9c0 5.6 7 11.6 7.3 11.9.4.3 1 .3 1.4 0 .3-.3 7.3-6.3 7.3-11.9C20 5.5 16.4 2 12 2Zm0 4 4.5 3.6V14h-3v-3h-3v3h-3V9.6L12 6Z"/></svg>
+      <span>DomMapa</span>
+    </a>
+    <div class="seg" id="tx-seg" role="tablist">
+      <button data-tx="predaj" class="on">Predaj</button>
+      <button data-tx="prenajom">Prenájom</button>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1 1 10 3Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg>
+      <input id="q" type="search" placeholder="Mesto, ulica, kľúčové slovo… (napr. Petržalka balkón)" autocomplete="off">
+      <div class="suggest" id="suggest" hidden></div>
+    </div>
+    <nav class="views" id="views">
+      <button data-view="list" title="Iba zoznam">Zoznam</button>
+      <button data-view="split" class="on" title="Zoznam + mapa">Rozdelené</button>
+      <button data-view="map" title="Iba mapa">Mapa</button>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-saved" title="Uložené hľadania">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M6 2h12a1 1 0 0 1 1 1v19l-7-4-7 4V3a1 1 0 0 1 1-1Z"/></svg>
+        <span class="badge" id="saved-badge" hidden></span>
+      </button>
+      <button class="icon-btn" id="btn-favs" title="Obľúbené">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 21s-7.5-4.6-10-9.3C.4 8.3 2.4 4 6.3 4c2.2 0 3.7 1.3 4.7 2.7C12 5.3 13.5 4 15.7 4c3.9 0 5.9 4.3 4.3 7.7C19.5 16.4 12 21 12 21Z"/></svg>
+        <span class="badge" id="fav-badge" hidden></span>
+      </button>
+      <button class="icon-btn" id="btn-compare" title="Porovnanie" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M10 3H4a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h6V3Zm2 0v18h8a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-8Z"/></svg>
+        <span class="badge" id="cmp-badge"></span>
+      </button>
+      <button class="icon-btn" id="btn-data" title="Dáta a aktualizácia">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.7 6h-2.1A6 6 0 0 0 6.3 8.4L9 11H2V4l2.9 2.9A8 8 0 0 1 12 4Zm-7.7 10h2.1a6 6 0 0 0 11.3 1.6L15 13h7v7l-2.9-2.9A8 8 0 0 1 4.3 14Z"/></svg>
+        <span class="dot" id="crawl-dot" hidden></span>
+      </button>
+      <button class="icon-btn" id="btn-theme" title="Tmavý / svetlý režim">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout view-split" id="layout">
+    <aside class="filters" id="filters" aria-label="Filtre">
+      <div class="filters-head">
+        <strong>Filtre</strong>
+        <button class="link" id="reset">Zrušiť všetky</button>
+        <button class="icon-btn only-mobile" id="close-filters" title="Zavrieť">✕</button>
+      </div>
+      <div class="filters-body" id="filters-body"><!-- rendered by filters.js --></div>
+    </aside>
+
+    <section class="results" id="results">
+      <div class="results-head">
+        <button class="btn only-mobile" id="open-filters">Filtre <span id="filter-count"></span></button>
+        <div class="count"><strong id="total">–</strong> <span id="total-label">ponúk</span>
+          <span class="muted" id="median"></span>
+        </div>
+        <div class="head-actions">
+          <button class="btn ghost" id="btn-save-search" title="Uložiť toto hľadanie">☆ Uložiť hľadanie</button>
+          <button class="btn ghost" id="btn-stats" title="Štatistiky cien podľa okresov">Štatistiky</button>
+          <label class="sort">Zoradiť
+            <select id="sort">
+              <option value="newest">Najnovšie</option>
+              <option value="price_asc">Najlacnejšie</option>
+              <option value="price_desc">Najdrahšie</option>
+              <option value="pm2_asc">Cena za m² ↑</option>
+              <option value="pm2_desc">Cena za m² ↓</option>
+              <option value="deal">Najvýhodnejšie (vs. okolie)</option>
+              <option value="area_desc">Najväčšie</option>
+              <option value="area_asc">Najmenšie</option>
+              <option value="updated">Naposledy aktualizované</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="chips" id="active-chips"></div>
+      <div class="stats-panel" id="stats-panel" hidden></div>
+      <div class="cards" id="cards"></div>
+      <div class="pager" id="pager"></div>
+      <footer class="credits">Údaje pochádzajú z verejných inzerátov na <a href="https://www.nehnutelnosti.sk" target="_blank" rel="noopener">nehnutelnosti.sk</a>. Každý inzerát odkazuje na originál. DomMapa je neoficiálny súkromný nástroj.</footer>
+    </section>
+
+    <section class="mapwrap" id="mapwrap">
+      <div id="map"></div>
+      <div class="map-tools">
+        <label class="toggle"><input type="checkbox" id="map-sync"> Hľadať pri posune mapy</label>
+        <button class="btn sm" id="btn-draw" title="Nakresliť vlastnú oblasť">✎ Kresliť oblasť</button>
+        <button class="btn sm" id="btn-radius" title="Okruh okolo bodu">◎ Okruh</button>
+        <button class="btn sm" id="btn-clear-area" hidden>✕ Zrušiť oblasť</button>
+      </div>
+      <div class="map-layers">
+        <label><input type="radio" name="color" value="deal" checked> Farba: výhodnosť</label>
+        <label><input type="radio" name="color" value="type"> Farba: typ</label>
+        <label><input type="checkbox" id="heat"> Teplotná mapa ceny/m²</label>
+        <label><input type="checkbox" id="sat"> Letecká mapa</label>
+      </div>
+      <div class="map-legend" id="map-legend"></div>
+      <div class="map-status" id="map-status"></div>
+    </section>
+  </main>
+
+  <div class="modal" id="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel" role="dialog" aria-modal="true">
+      <button class="modal-close icon-btn" data-close title="Zavrieť (Esc)">✕</button>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="drawer" id="drawer" hidden>
+    <div class="drawer-panel">
+      <div class="drawer-head"><strong id="drawer-title"></strong><button class="icon-btn" data-close-drawer>✕</button></div>
+      <div class="drawer-body" id="drawer-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/vendor/markercluster/leaflet.markercluster.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "leaflet": "^1.9.4",
+    "leaflet.markercluster": "^1.5.3"
+  },
+  "name": "dommapa",
+  "scripts": {
+    "start": "node src/server.js",
+    "crawl": "node scripts/crawl.js",
+    "crawl:newest": "node scripts/crawl.js --mode newest"
+  }
+}
