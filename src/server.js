@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import zlib from 'node:zlib';
 import { openDb } from './db.js';
 import { buildWhere, postFilter, SORTS } from './query.js';
 import { computeDealScores, marketStats } from './stats.js';
@@ -29,8 +30,14 @@ const CARD_COLS = `id, title, slug, category, category_label, subcategory, subca
 
 function send(res, code, body, headers = {}) {
   const json = typeof body !== 'string' && !Buffer.isBuffer(body);
-  res.writeHead(code, { 'content-type': json ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...headers });
-  res.end(json ? JSON.stringify(body) : body);
+  let data = json ? JSON.stringify(body) : body;
+  const h = { 'content-type': json ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...headers };
+  if (data.length > 8192 && /\bgzip\b/.test(res.req?.headers['accept-encoding'] || '')) {
+    data = zlib.gzipSync(data, { level: 4 });
+    h['content-encoding'] = 'gzip';
+  }
+  res.writeHead(code, h);
+  res.end(data);
 }
 
 function serveStatic(req, res, pathname) {

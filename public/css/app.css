@@ -255,12 +255,18 @@ pre.log { font-size: 11px; background: var(--soft); padding: 8px; border-radius:
   .d-side { border-left: 0; }
 }
 @media (max-width: 760px) {
-  .topbar { gap: 8px; padding: 0 8px; }
+  :root { --top: 104px; }
+  .topbar { gap: 6px 8px; padding: 6px 8px; flex-wrap: wrap; height: var(--top); align-content: center; }
+  .search { order: 10; flex: 1 1 180px; }
+  .top-actions { order: 11; }
+  .views button { padding: 5px 7px; font-size: 13px; }
+  .icon-btn { width: 30px; }
+  .top-actions { gap: 0; }
   .brand span, .views button[data-view="split"] { display: none; }
   .layout.view-split { grid-template-columns: 0 1fr 0; }
   .layout.view-split .mapwrap { display: none; }
   .search { max-width: none; }
-  .seg button { padding: 6px 9px; }
+  .seg button { padding: 5px 8px; font-size: 13px; }
   .top-actions #btn-theme, .top-actions #btn-data { display: none; }
   .modal-panel { width: 100vw; height: 100vh; border-radius: 0; }
 }

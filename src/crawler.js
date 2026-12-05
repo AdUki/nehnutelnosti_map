@@ -231,15 +231,17 @@ export class Crawler {
   }
 
   // Fetch details for listings that have none yet (or are stale).
-  async crawlDetails({ staleDays = 21, limit = Infinity } = {}) {
+  async crawlDetails({ staleDays = 21, limit = Infinity, reverse = false } = {}) {
     const cutoff = new Date(Date.now() - staleDays * 864e5).toISOString();
     const ids = this.db.prepare(`SELECT id, slug FROM listings WHERE active = 1 AND (detail_at IS NULL OR detail_at < ?)
-      ORDER BY detail_at IS NOT NULL, first_seen DESC`).all(cutoff).slice(0, limit === Infinity ? undefined : limit);
+      ORDER BY detail_at IS NOT NULL, first_seen ${reverse ? 'ASC' : 'DESC'}, id ${reverse ? 'DESC' : 'ASC'}`).all(cutoff).slice(0, limit === Infinity ? undefined : limit);
     this.setStatus({ phase: 'details', done: 0, total: ids.length });
     this.log(`[details] ${ids.length} to fetch`);
     const upd = prepareDetailUpdate(this.db);
     let done = 0;
+    const isDone = this.db.prepare('SELECT detail_at FROM listings WHERE id = ?');
     await Promise.all(ids.map(({ id, slug }) => this.http.run(async () => {
+      if (isDone.get(id)?.detail_at > cutoff) { done++; return; } // fetched meanwhile (other worker / live view)
       try {
         const r = await fetchHtml(detailUrl(id, slug));
         if (!r.html) {
@@ -267,7 +269,7 @@ export class Crawler {
     this.log(`[cleanup] ${r.changes} listings no longer on the site marked inactive`);
   }
 
-  async run({ mode = 'full', scope = {}, detailLimit, geocode = true } = {}) {
+  async run({ mode = 'full', scope = {}, detailLimit, geocode = true, reverse = false } = {}) {
     const t0 = Date.now();
     this.qLog.run(now(), 'start', JSON.stringify({ mode, scope }));
     try {
@@ -278,7 +280,7 @@ export class Crawler {
       } else if (mode === 'newest') {
         await this.crawlNewest(scope);
       }
-      await this.crawlDetails({ limit: detailLimit });
+      await this.crawlDetails({ limit: detailLimit, reverse });
       approximateMissingGeo(this.db, this.log); // instant rough placement first
       if (geocode) await new Geocoder(this.db, this.log).run({ onProgress: (p) => this.setStatus(p) });
       this.setStatus({ phase: 'done', finishedIn: Math.round((Date.now() - t0) / 1000) });

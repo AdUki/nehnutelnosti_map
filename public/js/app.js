@@ -55,8 +55,9 @@ async function loadPins() {
     setPins(r.pins);
     const missing = r.total - r.count;
     setStatus(`${fmtNum(r.count)} na mape${missing > 0 ? ` · ${fmtNum(missing)} zatiaľ bez polohy` : ''}`);
-    if (firstPins && !state.get('bbox') && !state.get('sel')) { firstPins = false; }
-    else if (state.get('mode') === 'favs' || state.has('district') || state.has('city') || state.has('county')) { if (!state.get('bbox') && r.pins.length) fitToPins(); }
+    const located = state.get('mode') === 'favs' || state.has('district') || state.has('city') || state.has('county') || state.has('q') || state.has('poly') || state.has('near');
+    if (!state.get('bbox') && r.pins.length && (located || !firstPins)) fitToPins();
+    firstPins = false;
   } catch (e) {
     if (e.name !== 'AbortError') setStatus('Chyba pri načítaní mapy');
   }
@@ -306,7 +307,7 @@ function onChange(patch) {
 async function boot() {
   document.documentElement.dataset.theme = store.get('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   renderFilters();
-  initMap({ open: openDetail });
+  window.dommapa = { map: initMap({ open: openDetail }) };
   initDetail({
     onSeen: (id) => $(`.card[data-id="${CSS.escape(id)}"]`)?.classList.add('seen'),
     onFav: (id) => { refreshPin(id); },

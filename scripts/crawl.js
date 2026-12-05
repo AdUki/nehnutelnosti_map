@@ -16,6 +16,7 @@ const stats = await crawler.run({
   mode: opt('mode', 'full'),
   scope: { counties: list(opt('county')), categories: list(opt('category')), transactions: list(opt('transaction')) },
   geocode,
+  reverse: args.includes('--reverse'),
   detailLimit: opt('detail-limit') ? Number(opt('detail-limit')) : undefined,
 });
 console.log('done', stats);
