@@ -10,6 +10,17 @@ npm run crawl            # first full download (all of Slovakia, ~60k listings, 
 npm start                # http://127.0.0.1:8787  (HOST=0.0.0.0 npm start to serve your whole network)
 ```
 
+Or with make (`make` lists every target):
+
+```sh
+make run                 # the portal in the foreground (HOST=0.0.0.0 PORT=8787)
+make crawl               # make crawl-newest for the quick one; ARGS="--county ..." passes options
+make service-install     # run it as a systemd user service (HOST=, PORT= are baked into the unit)
+make status | logs | restart | service-uninstall
+```
+
+The service runs from this checkout with the `node` found at install time (nvm's included). It starts at login, or at boot once `loginctl enable-linger $USER` is set. It also does the automatic refresh described below, so no crawl timer is needed.
+
 The portal works while the crawl is still running: listings appear as they are downloaded, and anything you open is fetched live.
 
 Keep the data fresh:

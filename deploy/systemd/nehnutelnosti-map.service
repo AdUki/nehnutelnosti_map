@@ -1,0 +1,21 @@
+# DomMapa as a systemd *user* service: the portal on @HOST@:@PORT@, with its own periodic crawls.
+# `make service-install` fills in the @...@ values and installs it to ~/.config/systemd/user/;
+# with `loginctl enable-linger $USER` it starts at boot without anyone logging in.
+#   journalctl --user -u nehnutelnosti-map -f
+[Unit]
+Description=DomMapa: real-estate map over nehnutelnosti.sk listings
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@DIR@
+Environment=HOST=@HOST@
+Environment=PORT=@PORT@
+ExecStart=@NODE@ src/server.js
+Restart=on-failure
+RestartSec=10
+Nice=5
+
+[Install]
+WantedBy=default.target
